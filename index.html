@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cookie Clicker</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: 'Segoe UI', Tahoma, sans-serif;
+  display: flex;
+  user-select: none;
+  -webkit-user-select: none;
+
+  /* Striped vertical background: 1cm stripes */
+  background: repeating-linear-gradient(
+    to right,
+    #001f3f,    /* darker navy */
+    #001f3f 1cm,
+    #00264d 1cm, /* slightly lighter dark blue */
+    #00264d 2cm
+  );
+  color: white;
+}
+
+#left {
+  width: 50%;
+  text-align: center;
+  padding-top: 50px;
+  position: relative;
+}
+
+#right {
+  width: 50%;
+  background: rgba(0,0,0,0.3);
+  padding: 20px;
+  overflow-y: auto;
+}
+
+#cookie {
+  font-size: 200px; 
+  cursor: pointer;
+  display: inline-block;
+  animation: float 3s infinite ease-in-out;
+  transition: transform 0.1s;
+  user-select: none;
+}
+
+#cookie:active {
+  transform: scale(0.85);
+}
+
+@keyframes float {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-15px); }
+  100% { transform: translateY(0); }
+}
+
+.bounce {
+  animation: bounceClick 0.2s ease forwards;
+}
+
+@keyframes bounceClick {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+.upgrade {
+  display: flex;
+  align-items: center;
+  background: rgba(0,0,0,0.4);
+  margin: 10px 0;
+  padding: 10px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.upgrade:hover {
+  background: rgba(0,0,0,0.6);
+  transform: scale(1.02);
+}
+
+.icon {
+  font-size: 40px;
+  width: 60px;
+  text-align: center;
+  margin-right: 10px;
+}
+
+.floating {
+  position: absolute;
+  color: gold;
+  font-size: 20px;
+  animation: rise 1s forwards;
+  pointer-events: none;
+}
+
+@keyframes rise {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-60px); }
+}
+
+#saveButtons {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 10px;
+  z-index: 10;
+}
+
+button {
+  background-color: #000;
+  color: #fff;
+  border: none;
+  padding: 8px 14px;
+  font-size: 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: 'Segoe UI', Tahoma, sans-serif;
+  transition: 0.2s;
+}
+
+button:hover {
+  background-color: #222;
+}
+
+#goldenCookie {
+  position: absolute;
+  font-size: 60px;
+  cursor: pointer;
+  display: none;
+  z-index: 20;
+}
+</style>
+</head>
+
+<body>
+
+<div id="left">
+  <div id="saveButtons">
+    <button onclick="exportSave()">Export Save</button>
+    <button onclick="importSavePrompt()">Import Save</button>
+  </div>
+
+  <h1>🍪 Cookie Clicker</h1>
+  <h2 id="cookies">0 Cookies</h2>
+  <h3 id="cps">0 per second</h3>
+
+  <div id="cookie">🍪</div>
+  <div id="goldenCookie">✨</div>
+</div>
+
+<div id="right">
+  <h2>🏪 Upgrades</h2>
+  <div id="shop"></div>
+</div>
+
+<script>
+let cookies = 0;
+let cps = 0;
+
+const cookieEl = document.getElementById("cookie");
+const shopEl = document.getElementById("shop");
+const goldenCookie = document.getElementById("goldenCookie");
+
+// -----------------
+// Upgrades
+// -----------------
+const upgrades = [
+  {name:"Cursor", icon:"🖱️", baseCost:15, cps:0.1, count:0},
+  {name:"Grandma", icon:"👵", baseCost:100, cps:1, count:0},
+  {name:"Farm", icon:"🌾", baseCost:500, cps:5, count:0},
+  {name:"Factory", icon:"🏭", baseCost:3000, cps:20, count:0},
+  {name:"Bank", icon:"🏦", baseCost:10000, cps:50, count:0},
+  {name:"Temple", icon:"⛩️", baseCost:50000, cps:120, count:0},
+  {name:"Wizard Tower", icon:"🧙", baseCost:200000, cps:300, count:0},
+  {name:"Rocket", icon:"🚀", baseCost:1000000, cps:1000, count:0},
+  {name:"Space Station", icon:"🛰️", baseCost:5000000, cps:3000, count:0},
+  {name:"Planet", icon:"🪐", baseCost:20000000, cps:10000, count:0},
+  {name:"Galaxy", icon:"🌌", baseCost:1e8, cps:50000, count:0},
+  {name:"Multiverse", icon:"🌠", baseCost:5e8, cps:200000, count:0},
+  {name:"Quantum Cursor", icon:"🖱️✨", baseCost:1e9, cps:500000, count:0},
+  {name:"Time Machine", icon:"⏰", baseCost:1e10, cps:1e6, count:0},
+  {name:"Antimatter Condenser", icon:"⚛️", baseCost:1e11, cps:5e6, count:0},
+  {name:"Prism", icon:"🔮", baseCost:1e12, cps:2e7, count:0},
+  {name:"Chancemaker", icon:"🍀", baseCost:1e13, cps:1e8, count:0},
+  {name:"Fractal Engine", icon:"🌀", baseCost:1e14, cps:5e8, count:0},
+  {name:"Javascript Console", icon:"💻", baseCost:1e15, cps:2e9, count:0},
+  {name:"God Simulator", icon:"👑", baseCost:1e16, cps:1e10, count:0},
+  {name:"Eternal Cookie", icon:"🍪✨", baseCost:1e17, cps:5e10, count:0},
+  {name:"Golden Planet", icon:"🌟", baseCost:1e18, cps:2e11, count:0},
+  {name:"Cookie Singularity", icon:"🌌🍪", baseCost:1e19, cps:1e12, count:0},
+  {name:"Black Hole", icon:"🕳️", baseCost:1e20, cps:5e12, count:0},
+  {name:"Time Paradox", icon:"🕰️", baseCost:1e21, cps:2e13, count:0},
+  {name:"Infinity Engine", icon:"♾️", baseCost:1e22, cps:1e14, count:0},
+  {name:"Ultimate Cookie", icon:"🍪💫", baseCost:1e23, cps:5e14, count:0},
+  {name:"Omniverse", icon:"🌌✨", baseCost:1e24, cps:2e15, count:0},
+  {name:"Everything", icon:"🌐", baseCost:1e25, cps:1e16, count:0}
+];
+
+// -----------------
+// Functions
+// -----------------
+function getCost(u) {
+  return Math.floor(u.baseCost * Math.pow(1.15, u.count));
+}
+
+function updateUI() {
+  document.getElementById("cookies").innerText = Math.floor(cookies) + " Cookies";
+
+  // CPS display fix
+  const displayCPS = cps < 1000 ? cps.toFixed(0) : cps.toExponential(2);
+  document.getElementById("cps").innerText = displayCPS + " per second";
+
+  shopEl.innerHTML = "";
+  upgrades.forEach((u, i) => {
+    const div = document.createElement("div");
+    div.className = "upgrade";
+    div.onclick = () => buy(i);
+
+    div.innerHTML = `
+      <div class="icon">${u.icon}</div>
+      <div>
+        <b>${u.name}</b><br>
+        Owned: ${u.count}<br>
+        Cost: ${getCost(u)}
+      </div>
+    `;
+    shopEl.appendChild(div);
+  });
+}
+
+function buy(i) {
+  const u = upgrades[i];
+  const cost = getCost(u);
+  if (cookies >= cost) {
+    cookies -= cost;
+    u.count++;
+    cps += u.cps;
+    updateUI();
+  }
+}
+
+// Click cookie
+cookieEl.onclick = (e) => {
+  cookies++;
+
+  cookieEl.classList.remove("bounce");
+  void cookieEl.offsetWidth;
+  cookieEl.classList.add("bounce");
+
+  const float = document.createElement("div");
+  float.className = "floating";
+  float.innerText = "+1";
+  float.style.left = e.pageX + "px";
+  float.style.top = e.pageY + "px";
+  document.body.appendChild(float);
+  setTimeout(() => float.remove(), 1000);
+
+  updateUI();
+};
+
+// Auto CPS
+setInterval(() => {
+  cookies += cps;
+  updateUI();
+}, 1000);
+
+// -----------------
+// Golden cookie
+// -----------------
+function spawnGoldenCookie() {
+  goldenCookie.style.display = "block";
+  goldenCookie.style.left = Math.random() * (window.innerWidth - 60) + "px";
+  goldenCookie.style.top = Math.random() * (window.innerHeight - 60) + "px";
+
+  setTimeout(() => {
+    goldenCookie.style.display = "none";
+  }, 8000);
+}
+
+goldenCookie.onclick = () => {
+  const bonus = Math.floor(Math.random() * 500 + 500);
+  cookies += bonus;
+
+  const float = document.createElement("div");
+  float.className = "floating";
+  float.innerText = `+${bonus}`;
+  float.style.left = goldenCookie.offsetLeft + "px";
+  float.style.top = goldenCookie.offsetTop + "px";
+  document.body.appendChild(float);
+  setTimeout(() => float.remove(), 1000);
+
+  goldenCookie.style.display = "none";
+  updateUI();
+};
+
+setInterval(() => {
+  if (Math.random() < 0.05) spawnGoldenCookie();
+}, 5000);
+
+// ------------------
+// Save / Load System
+// ------------------
+function exportSave() {
+  const saveData = {
+    cookies,
+    cps,
+    upgrades: upgrades.map(u => u.count)
+  };
+  const saveString = btoa(JSON.stringify(saveData));
+  prompt("Copy your save code:", saveString);
+}
+
+function importSavePrompt() {
+  const input = prompt("Paste your save code here:");
+  if (!input) return;
+
+  try {
+    const data = JSON.parse(atob(input));
+    cookies = data.cookies || 0;
+    cps = 0;
+    upgrades.forEach((u, i) => {
+      u.count = data.upgrades[i] || 0;
+      cps += u.count * u.cps;
+    });
+    updateUI();
+    alert("Save loaded!");
+  } catch (e) {
+    alert("Invalid save code!");
+  }
+}
+
+updateUI();
+</script>
+
+</body>
+</html>
